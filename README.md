@@ -1,288 +1,411 @@
 # Vulnerability Intelligence Platform
 
-A data engineering project that aggregates vulnerability data from multiple security sources into a unified data warehouse for analysis and reporting.
+A modular data engineering platform that aggregates vulnerability data from 4 security APIs into a dimensional warehouse with **LLM-based enrichment** for automated threat and abuse signal classification. Demonstrates AI/ML applied to security data operations.
 
-## Project Overview
+## Key Features
 
-This platform collects CVE (Common Vulnerabilities and Exposures) data from multiple authoritative sources, transforms it through a layered data architecture, and produces analytics-ready tables for security analysis.
-
-### Business Questions This Platform Answers
-
-- Which vulnerabilities are actively being exploited (CISA KEV)?
-- What packages in our ecosystem have critical vulnerabilities?
-- Which Red Hat products have patches available?
-- What's the severity distribution of recent vulnerabilities?
-- Which CVEs are flagged for ransomware campaigns?
+- **Multi-Source Aggregation**: Ingests from CISA KEV, NVD, OSV, and Red Hat Security APIs
+- **LLM-Based Threat Classification**: Uses Vertex AI (Gemini) for automated threat categorization
+- **Abuse Signal Detection**: Identifies ransomware, APT, botnet, and other abuse indicators
+- **Dimensional Data Warehouse**: Star schema design with enriched dimension and fact tables
+- **GCP-Native Architecture**: Cloud SQL, Cloud Run, Vertex AI, BigQuery, Terraform IaC
+- **CI/CD Pipeline**: Automated builds and deployments with Cloud Build
 
 ## Architecture
+
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        DATA SOURCES                             │
-├─────────────────┬─────────────────┬──────────────┬──────────────┤
-│    CISA KEV     │      NVD        │     OSV      │   Red Hat    │
-│  (Exploited)    │  (CVE Authority)│  (Packages)  │  (RHEL Fixes)│
-└────────┬────────┴────────┬────────┴───────┬──────┴───────┬──────┘
-         │                 │                │              │
-         ▼                 ▼                ▼              ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                     INGESTION LAYER (Python)                    │
-│         Raw JSON → Parsed → PostgreSQL (raw schema)             │
-└─────────────────────────────────────────────────────────────────┘
-         │
-         ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                   TRANSFORMATION LAYER (dbt)                    │
-├─────────────────────────────────────────────────────────────────┤
-│  staging          │ Clean, type, rename columns                 │
-│  intermediate     │ Join sources, deduplicate, business logic   │
-│  marts            │ Analytics-ready dimensions and facts        │
-└─────────────────────────────────────────────────────────────────┘
-         │
-         ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                      ANALYTICS LAYER                            │
-│              dim_vulnerabilities, dim_packages                  │
-│         fct_package_vulnerabilities, fct_redhat_fixes           │
-│              rpt_critical_vulnerabilities                       │
-└─────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                              DATA SOURCES                                    │
+├──────────────┬──────────────┬──────────────┬──────────────────────────────────┤
+│   CISA KEV   │     NVD      │     OSV      │         Red Hat                 │
+│  (Exploited) │ (CVE Auth)   │  (Packages)  │       (RHEL Fixes)              │
+└──────┬───────┴──────┬───────┴──────┬───────┴──────────┬─────────────────────┘
+       │              │              │                  │
+       ▼              ▼              ▼                  ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    INGESTION LAYER (Cloud Run Jobs)                         │
+│              Python scripts → PostgreSQL (Cloud SQL)                        │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                   LLM ENRICHMENT LAYER (Vertex AI)                          │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  • Threat Category Classification (RCE, Injection, Privilege Escalation)    │
+│  • Attack Vector Analysis (Network, Local, Adjacent)                        │
+│  • Exploit Maturity Assessment (Weaponized, POC, Theoretical)               │
+│  • Abuse Signal Detection (Ransomware, APT, Botnet, Cryptomining)           │
+│  • Priority Recommendation (Critical, High, Medium, Low)                    │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    TRANSFORMATION LAYER (dbt)                               │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  staging         → Clean, type, rename columns                              │
+│  intermediate    → Join sources, deduplicate, business logic                │
+│  marts           → Analytics-ready dimensions and facts                     │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                       ANALYTICS LAYER                                       │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  dim_vulnerabilities_enriched  │  fct_threat_classifications                │
+│  dim_packages                  │  fct_package_vulnerabilities               │
+│  rpt_abuse_signals             │  rpt_critical_vulnerabilities              │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    BigQuery (Analytics & Dashboards)                        │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Tech Stack
 
-| Component | Technology |
-|-----------|------------|
-| Database | PostgreSQL 15 |
-| Containerization | Docker |
-| Ingestion | Python (requests, psycopg2) |
-| Transformation | dbt-core 1.7 |
-| Testing | dbt tests |
+| Component | Technology | Purpose |
+|-----------|------------|---------|
+| Database | Cloud SQL (PostgreSQL 15) | Dimensional warehouse |
+| Analytics | BigQuery | Advanced analytics, dashboards |
+| Compute | Cloud Run Jobs | Serverless pipeline execution |
+| AI/ML | Vertex AI (Gemini) | LLM-based threat classification |
+| Transformation | dbt-core 1.7 | Data modeling and testing |
+| IaC | Terraform | Infrastructure provisioning |
+| CI/CD | Cloud Build | Automated deployments |
+| Storage | Cloud Storage | Raw data lake, artifacts |
+| Secrets | Secret Manager | Credentials management |
+
+## LLM Enrichment Details
+
+The platform uses **Vertex AI Gemini** to analyze vulnerability descriptions and metadata, producing:
+
+### Threat Categories
+- `remote_code_execution` - RCE vulnerabilities
+- `privilege_escalation` - Elevation of privilege
+- `injection` - SQL, command, code injection
+- `authentication_bypass` - Auth/authz flaws
+- `denial_of_service` - DoS vulnerabilities
+- `information_disclosure` - Data leakage
+- `memory_corruption` - Buffer overflows, UAF
+- `cryptographic` - Crypto weaknesses
+- `configuration` - Misconfigurations
+
+### Abuse Signals Detected
+- `ransomware` - Associated with ransomware campaigns
+- `apt_associated` - Linked to APT groups
+- `botnet` - Used in botnet operations
+- `cryptomining` - Cryptocurrency mining
+- `data_theft` - Data exfiltration
+- `wiper` - Destructive malware
+- `lateral_movement` - Post-exploitation movement
+- `initial_access` - Initial compromise vectors
+
+### Classification Output
+```json
+{
+  "threat_category": "remote_code_execution",
+  "attack_vector": "network",
+  "exploit_maturity": "weaponized",
+  "abuse_signals": ["ransomware", "apt_associated"],
+  "attack_complexity": "low",
+  "requires_user_interaction": false,
+  "recommended_priority": "critical",
+  "confidence_score": 0.92,
+  "reasoning": "CVE enables unauthenticated RCE via network..."
+}
+```
 
 ## Data Sources
 
-| Source | Description | Update Frequency |
-|--------|-------------|------------------|
-| [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Actively exploited vulnerabilities | ~Weekly |
-| [NVD](https://nvd.nist.gov/) | Official CVE database with severity scores | Daily |
-| [OSV](https://osv.dev/) | Open source package vulnerability mappings | Daily |
-| [Red Hat Security](https://access.redhat.com/security/security-updates/) | RHEL-specific advisories and patches | Daily |
+| Source | Description | Update Frequency | Data Points |
+|--------|-------------|------------------|-------------|
+| [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) | Actively exploited vulnerabilities | ~Weekly | Exploitation status, due dates |
+| [NVD](https://nvd.nist.gov/) | Official CVE database | Daily | CVSS scores, CWE, descriptions |
+| [OSV](https://osv.dev/) | Open source package mappings | Daily | Package/version affected |
+| [Red Hat Security](https://access.redhat.com/security/) | RHEL advisories and patches | Daily | Fix states, errata |
 
 ## Project Structure
+
 ```
 vuln-intel-platform/
-├── docker-compose.yml          # PostgreSQL container
-├── docker/
-│   └── init.sql                # Database schema setup
-├── ingestion/
-│   ├── db_utils.py             # Database utilities
-│   ├── create_raw_tables.py    # Table creation script
-│   ├── cisa_kev/
-│   │   └── ingest.py           # CISA KEV ingestion
-│   ├── nvd/
-│   │   └── ingest.py           # NVD ingestion
-│   ├── osv/
-│   │   └── ingest.py           # OSV ingestion
-│   └── redhat/
-│       └── ingest.py           # Red Hat ingestion
-├── dbt_project/
-│   ├── dbt_project.yml         # dbt configuration
-│   ├── packages.yml            # dbt packages
-│   ├── profiles.yml            # Database connection
-│   └── models/
-│       ├── staging/            # 6 staging models
-│       ├── intermediate/       # 3 intermediate models
-│       └── marts/              # 5 mart models
-└── README.md
+├── terraform/                    # GCP Infrastructure as Code
+│   ├── main.tf                   # Core resources (VPC, Cloud SQL, Cloud Run)
+│   ├── variables.tf              # Configuration variables
+│   ├── bigquery.tf               # BigQuery tables
+│   └── terraform.tfvars.example  # Example configuration
+│
+├── enrichment/                   # LLM Enrichment Module
+│   ├── __init__.py
+│   ├── classifier.py             # Vertex AI threat classifier
+│   ├── enricher.py               # Enrichment pipeline
+│   └── run_enrichment.py         # CLI runner
+│
+├── ingestion/                    # Data Ingestion Scripts
+│   ├── db_utils.py
+│   ├── create_raw_tables.py
+│   ├── cisa_kev/ingest.py
+│   ├── nvd/ingest.py
+│   ├── osv/ingest.py
+│   └── redhat/ingest.py
+│
+├── dbt_project/                  # dbt Transformations
+│   ├── models/
+│   │   ├── staging/              # 7 staging models
+│   │   ├── intermediate/         # 3 intermediate models
+│   │   └── marts/                # 8 mart models (incl. enriched)
+│   ├── dbt_project.yml
+│   └── profiles.yml
+│
+├── docker/                       # Container Definitions
+│   ├── Dockerfile.ingestion
+│   ├── Dockerfile.llm-enrichment
+│   ├── Dockerfile.dbt
+│   └── init.sql
+│
+├── orchestration/                # Dagster (local dev)
+│   └── vuln_intel/
+│
+├── cloudbuild.yaml               # CI/CD Pipeline
+├── docker-compose.yml            # Local PostgreSQL
+├── Makefile                      # Development commands
+├── requirements.txt              # Base Python deps
+└── requirements-gcp.txt          # GCP Python deps
 ```
 
 ## Data Models
 
-### Staging Layer (6 models)
+### Staging Layer (7 models)
 - `stg_cisa_kev` - Cleaned CISA KEV data
-- `stg_nvd_cves` - Cleaned NVD CVE data (Analyzed/Modified only)
-- `stg_osv_vulnerabilities` - Cleaned OSV vulnerability data
-- `stg_osv_affected_packages` - Cleaned OSV package mappings
-- `stg_redhat_cves` - Cleaned Red Hat CVE data
-- `stg_redhat_affected_releases` - Cleaned Red Hat release data
+- `stg_nvd_cves` - Cleaned NVD CVE data
+- `stg_osv_vulnerabilities` - Cleaned OSV data
+- `stg_osv_affected_packages` - OSV package mappings
+- `stg_redhat_cves` - Red Hat CVE data
+- `stg_redhat_affected_releases` - Red Hat releases
+- `stg_llm_classifications` - LLM enrichment results
 
 ### Intermediate Layer (3 models)
 - `int_unified_vulnerabilities` - Joined CVE data from all sources
-- `int_package_vulnerabilities` - Package-to-vulnerability mappings with severity
-- `int_redhat_fixes` - Red Hat fixes with vulnerability context
+- `int_package_vulnerabilities` - Package-to-CVE mappings
+- `int_redhat_fixes` - Red Hat fixes with context
 
-### Mart Layer (5 models)
-- `dim_vulnerabilities` - Vulnerability dimension table
-- `dim_packages` - Package dimension table
+### Mart Layer (8 models)
+- `dim_vulnerabilities` - Base vulnerability dimension
+- `dim_vulnerabilities_enriched` - **Enriched with LLM classifications**
+- `dim_packages` - Package dimension
 - `fct_package_vulnerabilities` - Package vulnerability facts
 - `fct_redhat_fixes` - Red Hat fix facts
-- `rpt_critical_vulnerabilities` - Critical/high severity report
+- `fct_threat_classifications` - **Threat classification facts**
+- `rpt_critical_vulnerabilities` - Critical CVE report
+- `rpt_abuse_signals` - **Abuse signal detection report**
 
-## Setup Instructions
+## Getting Started
 
 ### Prerequisites
-- Docker Desktop
+- Google Cloud Platform account with billing enabled
+- Terraform >= 1.5.0
 - Python 3.10+
-- Git
+- Docker Desktop
+- gcloud CLI
 
-### 1. Clone Repository
+### Option 1: GCP Deployment
+
+#### 1. Configure GCP Project
 ```bash
-git clone https://github.com/YOUR_USERNAME/vuln-intel-platform.git
-cd vuln-intel-platform
+# Set your project
+export PROJECT_ID="your-gcp-project-id"
+gcloud config set project $PROJECT_ID
+
+# Enable required APIs
+gcloud services enable \
+  compute.googleapis.com \
+  sqladmin.googleapis.com \
+  run.googleapis.com \
+  aiplatform.googleapis.com \
+  bigquery.googleapis.com \
+  secretmanager.googleapis.com \
+  artifactregistry.googleapis.com
 ```
 
-### 2. Create Environment File
+#### 2. Deploy Infrastructure
 ```bash
-# Create .env file with database credentials
+cd terraform
+
+# Create terraform.tfvars from example
+cp terraform.tfvars.example terraform.tfvars
+# Edit terraform.tfvars with your values
+
+terraform init
+terraform plan
+terraform apply
+```
+
+#### 3. Build and Deploy Pipeline
+```bash
+# Build and push containers
+gcloud builds submit --config=cloudbuild.yaml
+
+# Run initial ingestion
+gcloud run jobs execute vuln-intel-ingestion --region=us-central1
+
+# Run LLM enrichment
+gcloud run jobs execute vuln-intel-llm-enrichment --region=us-central1
+
+# Run dbt transformations
+gcloud run jobs execute vuln-intel-dbt-transform --region=us-central1
+```
+
+### Option 2: Local Development
+
+#### 1. Setup Environment
+```bash
+# Clone and setup
+git clone https://github.com/YOUR_USERNAME/vuln-intel-platform.git
+cd vuln-intel-platform
+
+# Create virtual environment
+make setup
+source .venv/Scripts/activate  # Windows
+# source .venv/bin/activate    # Linux/Mac
+```
+
+#### 2. Start Local Database
+```bash
+make local-db
+```
+
+#### 3. Run Pipeline
+```bash
+# Create .env file
 cat > .env << EOF
 DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=vuln_db
 DB_USER=vuln_user
 DB_PASSWORD=vuln_password
+GCP_PROJECT=your-gcp-project-id
+GCP_REGION=us-central1
 EOF
-```
 
-### 3. Start Database
-```bash
-docker-compose up -d
-```
+# Run ingestion
+make ingest
 
-### 4. Setup Python Environment
-```bash
-python -m venv .venv
+# Run dbt
+make dbt-run
+make dbt-test
 
-# Windows
-.venv\Scripts\activate
-
-# Linux/Mac
-source .venv/bin/activate
-
-pip install -r requirements.txt
-```
-
-### 5. Create Raw Tables
-```bash
-cd ingestion
-python create_raw_tables.py
-```
-
-### 6. Run Ingestion
-```bash
-# Run each ingestion script
-cd cisa_kev && python ingest.py && cd ..
-cd nvd && python ingest.py && cd ..
-cd osv && python ingest.py && cd ..
-cd redhat && python ingest.py && cd ..
-```
-
-### 7. Run dbt
-```bash
-# Windows
-.\run_dbt.bat deps
-.\run_dbt.bat run
-.\run_dbt.bat test
-
-# Linux/Mac
-cd dbt_project
-dbt deps
-dbt run
-dbt test
-```
-
-### 8. View Documentation
-```bash
-.\run_dbt.bat docs generate
-.\run_dbt.bat docs serve
+# Run LLM enrichment (requires GCP credentials)
+make enrich
 ```
 
 ## Sample Queries
 
-### Critical Vulnerabilities with Active Exploits
+### Critical Vulnerabilities with Abuse Signals
 ```sql
-SELECT 
+SELECT
     cve_id,
+    threat_category,
     cvss_score,
-    cvss_severity,
-    known_ransomware_use,
-    kev_due_date
-FROM marts.rpt_critical_vulnerabilities
-WHERE is_cisa_kev = true
-ORDER BY cvss_score DESC
+    abuse_signals,
+    recommended_priority,
+    computed_risk_score,
+    potential_impact
+FROM marts.rpt_abuse_signals
+WHERE has_ransomware_signal = true
+   OR has_apt_signal = true
+ORDER BY computed_risk_score DESC
 LIMIT 20;
 ```
 
-### Most Vulnerable Packages by Ecosystem
+### Threat Category Distribution
 ```sql
-SELECT 
-    ecosystem,
-    package_name,
-    COUNT(DISTINCT cve_id) as vuln_count,
-    MAX(cvss_score) as max_severity
-FROM marts.fct_package_vulnerabilities
-GROUP BY ecosystem, package_name
-ORDER BY vuln_count DESC
-LIMIT 20;
+SELECT
+    threat_category,
+    COUNT(*) as cve_count,
+    AVG(cvss_score) as avg_cvss,
+    SUM(CASE WHEN is_cisa_kev THEN 1 ELSE 0 END) as kev_count
+FROM marts.fct_threat_classifications
+GROUP BY threat_category
+ORDER BY cve_count DESC;
 ```
 
-### Red Hat Products Needing Patches
+### High-Risk Enriched Vulnerabilities
 ```sql
-SELECT 
-    product_name,
-    COUNT(*) as pending_fixes,
-    SUM(CASE WHEN is_cisa_kev THEN 1 ELSE 0 END) as critical_exploited
-FROM marts.fct_redhat_fixes
-WHERE fix_state = 'Affected'
-GROUP BY product_name
-ORDER BY critical_exploited DESC, pending_fixes DESC;
+SELECT
+    cve_id,
+    description,
+    threat_category,
+    exploit_maturity,
+    llm_reasoning,
+    computed_risk_score
+FROM marts.dim_vulnerabilities_enriched
+WHERE computed_risk_score >= 80
+  AND is_llm_enriched = true
+ORDER BY computed_risk_score DESC;
 ```
+
+### Abuse Signal Trends
+```sql
+SELECT
+    published_month,
+    SUM(CASE WHEN is_ransomware THEN 1 ELSE 0 END) as ransomware,
+    SUM(CASE WHEN is_apt_associated THEN 1 ELSE 0 END) as apt,
+    SUM(CASE WHEN is_botnet THEN 1 ELSE 0 END) as botnet,
+    COUNT(*) as total_classified
+FROM marts.fct_threat_classifications
+GROUP BY published_month
+ORDER BY published_month DESC;
+```
+
+## Cost Optimization
+
+### Vertex AI Usage
+- Uses `gemini-1.5-flash-001` (cost-effective, fast)
+- Batch processing reduces API calls
+- Priority filtering processes critical CVEs first
+- ~$0.000125 per 1K input tokens
+
+### Cloud SQL
+- `db-custom-2-4096` for dev (~$50/month)
+- Scale up for production workloads
+- Automatic backups configured
+
+### Cloud Run
+- Pay-per-use (jobs only run when triggered)
+- Daily scheduled execution
+- Timeout: 1 hour for ingestion, 30 min for dbt
+
+## Pipeline Schedule
+
+| Job | Schedule | Description |
+|-----|----------|-------------|
+| Ingestion | Daily 6:00 AM UTC | Fetch from all 4 APIs |
+| LLM Enrichment | Daily 7:00 AM UTC | Classify new CVEs |
+| dbt Transform | Daily 8:00 AM UTC | Update warehouse |
 
 ## Test Coverage
 
-- 19 dbt tests passing
-- Unique and not-null tests on primary keys
-- Accepted values tests on severity fields
+- 22 dbt tests covering data quality
+- Primary key uniqueness and not-null checks
+- Accepted value validation for severity/priority fields
+- LLM confidence score thresholds
+
+## Security Considerations
+
+- All credentials in Secret Manager
+- Private VPC connectivity for Cloud SQL
+- Service account with minimal permissions
+- No public IP on database
+- Audit logging enabled
 
 ## Future Enhancements
 
-- [ ] Orchestration with Airflow or Dagster
-- [ ] Simulated company inventory (seed data)
-- [ ] Dashboard with Metabase or Evidence
-- [ ] Incremental loading for large tables
-- [ ] CI/CD pipeline with GitHub Actions
-
-## Learning Resources
-
-For orchestration (next phase):
-
-**Airflow:**
-- [Official Airflow Tutorial](https://airflow.apache.org/docs/apache-airflow/stable/tutorial/index.html)
-- [Airflow with dbt](https://docs.getdbt.com/docs/deploy/deployment-tools#airflow)
-
-**Dagster:**
-- [Official Dagster Tutorial](https://docs.dagster.io/getting-started)
-- [Dagster with dbt](https://docs.dagster.io/integrations/dbt)
-
-## Orchestration
-
-The pipeline is orchestrated using Dagster.
-
-### Run Dagster UI
-```bash
-cd orchestration
-dagster dev
-```
-
-Open `http://localhost:3000` to view the pipeline.
-
-### Pipeline Flow
-
-1. **Ingestion** (parallel): CISA KEV, NVD, OSV
-2. **Ingestion** (sequential): Red Hat (depends on CISA KEV + NVD)
-3. **Transform**: dbt staging → intermediate → marts
-4. **Test**: dbt tests
-
-### Schedule
-
-Pipeline runs daily at 6:00 AM (when schedule is enabled).
+- [ ] Real-time streaming with Pub/Sub
+- [ ] Custom fine-tuned classification model
+- [ ] Looker/Grafana dashboards
+- [ ] Slack/email alerting for critical CVEs
+- [ ] Multi-region deployment
+- [ ] SOAR integration
 
 ## License
 

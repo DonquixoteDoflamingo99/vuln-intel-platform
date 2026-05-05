@@ -42,3 +42,17 @@ data/raw/*
 dbt_project/target/
 dbt_project/dbt_packages/
 dbt_project/logs/
+
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.backup
+terraform/.terraform.lock.hcl
+terraform/terraform.tfvars
+*.tfvars
+!terraform.tfvars.example
+
+# GCP
+.gcloud/
+credentials.json
+service-account*.json

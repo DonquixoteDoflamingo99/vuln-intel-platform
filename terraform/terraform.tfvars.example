@@ -1,0 +1,21 @@
+# =============================================================================
+# Terraform Variables Example
+# =============================================================================
+# Copy this file to terraform.tfvars and fill in your values
+# DO NOT commit terraform.tfvars to version control
+# =============================================================================
+
+project_id  = "your-gcp-project-id"
+region      = "us-central1"
+environment = "dev"
+
+# Database
+db_tier      = "db-custom-2-4096"
+db_disk_size = 20
+db_password  = "your-secure-password-here"
+
+# API Keys (optional but recommended for NVD)
+nvd_api_key = "your-nvd-api-key"
+
+# Vertex AI
+vertex_ai_model = "gemini-1.5-flash-001"

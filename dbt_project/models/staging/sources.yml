@@ -17,3 +17,26 @@ sources:
         description: "Red Hat CVE records"
       - name: redhat_affected_releases
         description: "Red Hat affected releases and fixes"
+
+  - name: enrichment
+    database: vuln_db
+    schema: enrichment
+    description: "LLM-enriched vulnerability data from Vertex AI"
+    tables:
+      - name: llm_classifications
+        description: "Threat classifications and abuse signals from LLM analysis"
+        columns:
+          - name: cve_id
+            description: "CVE identifier"
+          - name: threat_category
+            description: "Primary threat category (e.g., remote_code_execution, injection)"
+          - name: attack_vector
+            description: "Attack vector classification (network, local, etc.)"
+          - name: exploit_maturity
+            description: "Maturity of known exploits"
+          - name: abuse_signals
+            description: "JSON array of detected abuse signals (ransomware, apt, botnet, etc.)"
+          - name: recommended_priority
+            description: "LLM-recommended remediation priority"
+          - name: confidence_score
+            description: "Model confidence in classification (0-1)"

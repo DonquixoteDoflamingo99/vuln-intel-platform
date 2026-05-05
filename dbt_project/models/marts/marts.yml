@@ -37,3 +37,42 @@ models:
 
   - name: rpt_critical_vulnerabilities
     description: "Critical and high severity vulnerabilities report"
+
+  - name: dim_vulnerabilities_enriched
+    description: "Enriched vulnerability dimension with LLM classifications"
+    columns:
+      - name: cve_id
+        tests:
+          - unique
+          - not_null
+      - name: threat_category
+        description: "LLM-classified threat category"
+      - name: recommended_priority
+        description: "LLM-recommended remediation priority"
+        tests:
+          - accepted_values:
+              values: ['critical', 'high', 'medium', 'low', null]
+      - name: computed_risk_score
+        description: "Computed risk score combining CVSS, KEV status, and LLM analysis"
+
+  - name: fct_threat_classifications
+    description: "Fact table for threat classification analytics"
+    columns:
+      - name: cve_id
+        tests:
+          - not_null
+      - name: threat_category
+        tests:
+          - not_null
+      - name: confidence_score
+        description: "LLM classification confidence (0-1)"
+
+  - name: rpt_abuse_signals
+    description: "Report of vulnerabilities with detected abuse signals"
+    columns:
+      - name: cve_id
+        tests:
+          - unique
+          - not_null
+      - name: total_abuse_signals
+        description: "Count of abuse signals detected"

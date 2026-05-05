@@ -1,0 +1,22 @@
+# =============================================================================
+# Dockerfile for LLM Enrichment Pipeline
+# =============================================================================
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements
+COPY requirements-gcp.txt .
+RUN pip install --no-cache-dir -r requirements-gcp.txt
+
+# Copy enrichment code
+COPY enrichment/ ./enrichment/
+
+# Run enrichment
+CMD ["python", "-m", "enrichment.run_enrichment", "--batch-size", "100", "--priority", "critical"]

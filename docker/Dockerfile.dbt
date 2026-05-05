@@ -1,0 +1,35 @@
+# =============================================================================
+# Dockerfile for dbt Transformations
+# =============================================================================
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    libpq-dev \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install dbt
+RUN pip install --no-cache-dir dbt-core==1.7.0 dbt-postgres==1.7.0
+
+# Copy dbt project
+COPY dbt_project/ ./dbt_project/
+
+WORKDIR /app/dbt_project
+
+# Create entrypoint that installs deps at runtime (needs DB connection for some operations)
+RUN echo '#!/bin/bash\n\
+set -e\n\
+echo "Installing dbt packages..."\n\
+dbt deps --profiles-dir .\n\
+echo "Running dbt models..."\n\
+dbt run --profiles-dir .\n\
+echo "Running dbt tests..."\n\
+dbt test --profiles-dir .\n\
+echo "dbt complete"\n\
+' > /app/run_dbt.sh && chmod +x /app/run_dbt.sh
+
+CMD ["/bin/bash", "/app/run_dbt.sh"]

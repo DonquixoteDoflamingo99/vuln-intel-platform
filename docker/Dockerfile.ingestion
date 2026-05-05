@@ -1,0 +1,40 @@
+# =============================================================================
+# Dockerfile for Ingestion Pipeline
+# =============================================================================
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy ingestion code
+COPY ingestion/ ./ingestion/
+
+# Set working directory for ingestion scripts
+WORKDIR /app/ingestion
+
+# Create entrypoint script
+RUN echo '#!/bin/bash\n\
+set -e\n\
+echo "Creating raw tables..."\n\
+python create_raw_tables.py\n\
+echo "Running CISA KEV ingestion..."\n\
+python cisa_kev/ingest.py\n\
+echo "Running NVD ingestion..."\n\
+python nvd/ingest.py\n\
+echo "Running OSV ingestion..."\n\
+python osv/ingest.py\n\
+echo "Running Red Hat ingestion..."\n\
+python redhat/ingest.py\n\
+echo "All ingestion complete"\n\
+' > /app/run_ingestion.sh && chmod +x /app/run_ingestion.sh
+
+CMD ["/bin/bash", "/app/run_ingestion.sh"]

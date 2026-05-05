@@ -48,3 +48,16 @@ models:
         tests:
           - unique
           - not_null
+
+  - name: stg_llm_classifications
+    description: "Staged LLM threat classifications from Vertex AI"
+    columns:
+      - name: cve_id
+        description: "CVE identifier"
+        tests:
+          - unique
+          - not_null
+      - name: threat_category
+        description: "LLM-classified threat category"
+      - name: confidence_score
+        description: "Classification confidence (0-1)"
